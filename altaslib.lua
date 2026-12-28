@@ -2350,6 +2350,17 @@ local function wrapCard(card)
 		Button(card, o.Name or "Button", o.Description or "", o.Text or "Run", o.Badge, o.Callback)
 	end
 	function Card_:AddSeparator(text) Sep(card, text) end
+	function Card_:AddLabel(o)
+		if type(o) ~= "table" then o = { Text = o } end
+		local f = row(card, nil, nil, 16)
+		f.Parent.AutomaticSize = Enum.AutomaticSize.Y
+		f.Size, f.AutomaticSize = UDim2.new(1, 0, 0, 0), Enum.AutomaticSize.Y
+		local l = label(f, tostring(o.Text or ""), 12, o.Color or C.mid, nil, {
+			Size = UDim2.new(1, 0, 0, 16), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
+			TextTruncate = Enum.TextTruncate.None, TextXAlignment = Enum.TextXAlignment.Center,
+		})
+		return { Set = function(_, text) l.Text = tostring(text) end }
+	end
 	return Card_
 end
 
