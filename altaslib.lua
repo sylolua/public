@@ -398,7 +398,7 @@ local TOUCH = UIS.TouchEnabled and not UIS.KeyboardEnabled
 local userScale = 1
 local function computeScale()
 	local v = workspace.CurrentCamera.ViewportSize
-	local fit = math.min(v.X / 700, v.Y / 520)
+	local fit = math.min(v.X / (math.max(500, tonumber(options.Width) or 660) + 40), v.Y / (math.max(300, tonumber(options.Height) or 480) + 40))
 	if not TOUCH then fit = math.min(1, fit) end
 	return math.clamp(fit, 0.4, 1.3) * userScale
 end
@@ -654,7 +654,7 @@ local function scrollArea(parent, props)
 end
 
 -- ===================== janela =====================
-local WIDTH, HEIGHT, TOP = 660, 480, 40
+local WIDTH, HEIGHT, TOP = math.max(500, tonumber(options.Width) or 660), math.max(300, tonumber(options.Height) or 480), 40
 local win = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, -HEIGHT / 2 * BASE), Size = UDim2.fromOffset(WIDTH, HEIGHT), Parent = gui })
 local winScale = new("UIScale", { Scale = BASE, Parent = win })
 local backdrop = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.bg, Parent = win })
@@ -874,7 +874,7 @@ local function addTab(name, iconName)
 	local sf = scrollArea(layer.content)
 	local cols = {}
 	for c = 1, 2 do
-		cols[c] = new("Frame", { Position = UDim2.fromOffset(c == 1 and 10 or 335, 10), Size = UDim2.fromOffset(315, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = sf })
+		cols[c] = new("Frame", { Position = UDim2.new(c == 1 and 0 or 0.5, c == 1 and 10 or 5, 0, 10), Size = UDim2.new(0.5, -15, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = sf })
 		list(cols[c], 10)
 		pad(cols[c], 0, 0, 0, 14)
 	end
@@ -1310,6 +1310,10 @@ local function Input(card, name, desc, placeholder, default)
 	local tb, holder = boxedInput(f, placeholder, "edit", UDim2.fromOffset(132, 26))
 	holder.AnchorPoint, holder.Position = Vector2.new(1, 0.5), UDim2.new(1, 0, 0.5, 0)
 	tb.Text = default or ""
+	-- no name and no description: center the box
+	if name == "" and desc == "" then
+		holder.AnchorPoint, holder.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	end
 	on(tb.FocusLost, function() log(id, tb.Text) end)
 	register(id, "text", function() return tb.Text end, function(v) tb.Text = v end, name)
 	return tb
@@ -2329,6 +2333,10 @@ local function wrapCard(card)
 		return (build(card, o, function(n, d) Picker(card, n, d, o.Default) end))
 	end
 	function Card_:AddInput(o)
+		if not o.Name then
+			o = table.clone(o)
+			o.Name = ""
+		end
 		return (build(card, o, function(n, d) Input(card, n, d, o.Placeholder or "", o.Default) end))
 	end
 	function Card_:AddKeybind(o)
