@@ -2377,6 +2377,26 @@ function Window:AddTab(o)
 	local page = addTab(o.Name or "Tab", o.Icon or "dashboard")
 	local Tab = {}
 	function Tab:AddCard(c) return addCard(page, c or {}) end
+	-- single text bar with an icon, no card body
+	function Tab:AddLabel(c)
+		if type(c) ~= "table" then c = { Text = c } end
+		addCard(page, { Title = tostring(c.Text or ""), Icon = c.Icon or "info", Side = c.Side })
+		local card = cards[#cards]
+		card.body.Visible = false
+		for _, child in card.frame:GetChildren() do
+			if child:IsA("Frame") and child ~= card.body then
+				local round = child:FindFirstChildOfClass("UICorner")
+				if round then
+					pcall(function()
+						round.BottomLeftRadius, round.BottomRightRadius = UDim.new(0, 8), UDim.new(0, 8)
+					end)
+				end
+				for _, part in child:GetChildren() do
+					if part.ClassName == "Frame" then part.Visible = false end -- divider line
+				end
+			end
+		end
+	end
 	function Tab:Select() selectTab(page) end
 	return Tab
 end
