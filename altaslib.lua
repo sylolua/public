@@ -2037,7 +2037,15 @@ local function setMinimized(v)
 	island.Visible = true
 	tween(islandScale, { Scale = BASE })
 end
-on(island.Activated, function() setMinimized(false) end)
+draggable(island, island, 9)
+do
+	local press, from
+	on(island.InputBegan, function(i) if isPress(i) then press, from = i, i.Position end end)
+	on(island.Activated, function()
+		if press and (press.Position - from).Magnitude > 10 then return end
+		setMinimized(false)
+	end)
+end
 
 on(cloudBtn.Activated, function()
 	if minimized then setMinimized(false) end
