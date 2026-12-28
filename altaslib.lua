@@ -726,10 +726,11 @@ local function removeToast(t)
 	task.delay(0.48 * SPEED + 0.05, function() t.f:Destroy() end)
 	restack()
 end
-local KINDS = { ok = { C.green, "s_ok" }, off = { hex("8e8e97"), "s_off" }, err = { C.bad, "s_err" }, info = { C.light, "s_info" } }
-local function notify(title, desc, kind, force)
+local KINDS = { ok = { C.green, "s_ok" }, off = { hex("8e8e97"), "s_off" }, err = { C.bad, "s_err" }, warn = { C.yellow, "s_info" }, info = { C.light, "s_info" } }
+local function notify(title, desc, kind, force, duration)
 	if not (notifFlag or force) or not alive then return end
-	local k = KINDS[kind or "info"]
+	local dur = tonumber(duration) or 3.5
+	local k = KINDS[kind or "info"] or KINDS.info
 	local dh = textWidth(desc, 12) > 262 and 32 or 17
 	local t = { h = 56 + dh }
 	t.f = new("Frame", { Size = UDim2.fromOffset(290, t.h), Position = UDim2.fromOffset(0, -t.h), Parent = toastRoot })
@@ -744,7 +745,7 @@ local function notify(title, desc, kind, force)
 	corner(track, 2)
 	local fill = new("Frame", { BackgroundColor3 = k[1], Size = UDim2.fromScale(1, 1), Parent = track })
 	corner(fill, 2)
-	tween(fill, { Size = UDim2.fromScale(0, 1) }, 3.5, function(a) return a end)
+	tween(fill, { Size = UDim2.fromScale(0, 1) }, dur, function(a) return a end)
 	t.scale = new("UIScale", { Scale = 0.96, Parent = t.card })
 	setAlpha(t.card, 0)
 	tween(t.card, { Alpha = 1 }, 0.48, SOFT)
@@ -753,7 +754,7 @@ local function notify(title, desc, kind, force)
 	if #toasts > 5 then removeToast(toasts[1]) end
 	restack()
 	tween(t.card, { Position = UDim2.fromOffset(0, 0) }, 0.48, SOFT)
-	task.delay(3.5, removeToast, t)
+	task.delay(dur, removeToast, t)
 end
 
 -- ===================== registro de flags (console + configs) =====================
@@ -1036,14 +1037,19 @@ local function Sep(card, text)
 	label(f, text, 11, C.dim, MEDIUM, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
 end
 
-local function Slider(card, name, desc, default, min, max, inc)
+local function Slider(card, name, desc, default, min, max, inc, suffix)
 	local range = math.max(max - min, 1e-6)
 	local function snap(v) return tonumber(string.format("%.4f", math.clamp(min + math.floor((v - min) / inc + 0.5) * inc, min, max))) end
 	default = snap(default)
 	local id = card.prefix .. name
 	local goal, cur, shown = default, default, default
-	local f = row(card, name, desc, 50, 0, 40)
-	local setNumber = Odometer(f, 12, C.mid, MEDIUM, default, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 2) })
+	local suf = suffix and tostring(suffix) or ""
+	local sufW = suf ~= "" and math.ceil(textWidth(suf, 12, MEDIUM)) + 1 or 0
+	local f = row(card, name, desc, 50, 0, 40 + sufW)
+	local setNumber = Odometer(f, 12, C.mid, MEDIUM, default, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -sufW, 0, 2) })
+	if sufW > 0 then
+		label(f, suf, 12, C.dim, MEDIUM, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 2), Size = UDim2.fromOffset(sufW, 17), TextXAlignment = Enum.TextXAlignment.Right })
+	end
 	local track = new("Frame", { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = hex("36363c"), Parent = f })
 	corner(track, 3)
 	local fill = new("Frame", { Size = UDim2.fromScale((default - min) / range, 1), BackgroundColor3 = C.light, Parent = track })
@@ -1108,7 +1114,7 @@ local function Button(card, name, desc, text, badge, callback)
 	end)
 end
 
-local function Dropdown(card, name, desc, items, multi, default)
+local function Dropdown(card, name, desc, items, multi, default, searchable, notifyOnChange)
 	local id = card.prefix .. name
 	items = table.clone(items or {})
 	local selected = {}
@@ -1119,17 +1125,31 @@ local function Dropdown(card, name, desc, items, multi, default)
 	elseif not multi and items[1] then
 		selected[items[1]] = true
 	end
-	local f = row(card, name, desc, 32, 0, 112)
-	local b = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(104, 28), BackgroundColor3 = C.ctl, Parent = f })
+	local f = row(card, name, desc, 32, 0, 134)
+	local b = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(126, 28), BackgroundColor3 = C.ctl, Parent = f })
 	corner(b, 7)
 	pressable(b, C.ctl, C.ctl)
-	local text = label(b, "None", 12, C.white, nil, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -34, 1, 0) })
+	local text = label(b, "None", 12, C.white, nil, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -30, 1, 0) })
 	local arrow = icon("s_chevron", 14, C.white, b, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -7, 0.5, 0) })
-	local height = math.min(#items * 30 + 10, 122)
-	local popup = Popup(b, 136, height, function() tween(arrow, { Rotation = 0 }) end)
-	local sf = scrollArea(popup.panel)
+	local searchTop = searchable and 34 or 0
+	local function calcHeight(n)
+		return math.max(searchTop + 10, math.min(n * 30 + 10, 152) + searchTop)
+	end
+	local popup = Popup(b, 178, calcHeight(#items), function() tween(arrow, { Rotation = 0 }) end)
+	local searchFilter
+	if searchable then
+		local sbox = new("Frame", { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 26), BackgroundColor3 = C.ctl, Parent = popup.panel })
+		corner(sbox, 6)
+		local sst = stroke(sbox, hex("8a8a92"))
+		sst.Transparency = 1
+		icon("search", 13, C.dim, sbox, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0) })
+		searchFilter = TextInput(sbox, "Search...", 12, { Position = UDim2.fromOffset(26, 0), Size = UDim2.new(1, -32, 1, 0) })
+		on(searchFilter.Focused, function() tween(sst, { Transparency = 0 }) end)
+		on(searchFilter.FocusLost, function() tween(sst, { Transparency = 1 }) end)
+	end
+	local sf = scrollArea(popup.panel, searchTop > 0 and { Position = UDim2.fromOffset(0, searchTop), Size = UDim2.new(1, 0, 1, -searchTop) } or nil)
 	list(sf, 2)
-	pad(sf, 5, 5, #items > 4 and 10 or 5, 5)
+	pad(sf, 5, 5, #items > 5 and 10 or 5, 5)
 	local paints = {}
 	local function values()
 		local out = {}
@@ -1142,34 +1162,45 @@ local function Dropdown(card, name, desc, items, multi, default)
 		for it, paint in paints do paint(selected[it] == true) end
 	end
 	local rows = {}
+	local function filterRows()
+		if not searchFilter then return end
+		local q = searchFilter.Text:lower():match("^%s*(.-)%s*$")
+		for i, r in rows do
+			local it = items[i]
+			r.Visible = q == "" or tostring(it):lower():find(q, 1, true) ~= nil
+		end
+	end
 	local function build()
-	for _, r in rows do r:Destroy() end
-	rows, paints = {}, {}
-	for i, it in items do
-		local r = new("TextButton", { Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.ctl, BackgroundTransparency = 1, LayoutOrder = i, Parent = sf })
-		rows[#rows + 1] = r
-		corner(r, 6)
-		pressable(r)
-		local box, paint = CheckBox(r, 14, 12)
-		box.Position = UDim2.new(0, 15, 0.5, 0)
-		paints[it] = paint
-		label(r, it, 12, C.white, nil, { Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -36, 1, 0) })
-		on(r.Activated, function()
-			if multi then
-				selected[it] = not selected[it] or nil
-			else
-				selected = { [it] = true }
-				closePopup()
-			end
-			refresh()
-			log(id)
-			notify(name, text.Text, "info")
-		end)
+		for _, r in rows do r:Destroy() end
+		rows, paints = {}, {}
+		for i, it in items do
+			local r = new("TextButton", { Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.ctl, BackgroundTransparency = 1, LayoutOrder = i, Parent = sf })
+			rows[#rows + 1] = r
+			corner(r, 6)
+			pressable(r)
+			local box, paint = CheckBox(r, 14, 12)
+			box.Position = UDim2.new(0, 15, 0.5, 0)
+			paints[it] = paint
+			label(r, it, 12, C.white, nil, { Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -36, 1, 0) })
+			on(r.Activated, function()
+				if multi then
+					selected[it] = not selected[it] or nil
+				else
+					selected = { [it] = true }
+					closePopup()
+				end
+				refresh()
+				log(id)
+				if notifyOnChange then notify(name, text.Text, "info") end
+			end)
+		end
+		refresh()
+		filterRows()
 	end
-	refresh()
-	end
+	if searchFilter then on(searchFilter:GetPropertyChangedSignal("Text"), filterRows) end
 	build()
 	on(b.Activated, function()
+		if searchFilter and openPopup ~= popup then searchFilter.Text = "" end
 		popup.toggle()
 		tween(arrow, { Rotation = openPopup == popup and 180 or 0 })
 	end)
@@ -1187,7 +1218,7 @@ local function Dropdown(card, name, desc, items, multi, default)
 		for it in selected do
 			if not table.find(items, it) then selected[it] = nil end
 		end
-		popup.resize(math.max(10, math.min(#items * 30 + 10, 122)))
+		popup.resize(calcHeight(#items))
 		build()
 		log(id)
 	end
@@ -1588,7 +1619,7 @@ local function loadCfg(name)
 	end
 end
 
-local unload
+local unload, winApi
 local notifOn = options.Notifications ~= false
 notifFlag = notifOn
 
@@ -2210,6 +2241,7 @@ end)
 function unload()
 	if not alive then return end
 	alive = false
+	if winApi then winApi.Unloaded = true end
 	for _, f in unloadHooks do task.spawn(f) end
 	for _, c in conns do c:Disconnect() end
 	gui:Destroy()
@@ -2259,12 +2291,16 @@ task.defer(function() -- espera você terminar de montar os elementos
 			panel.Visible = false
 		end
 	end
+	if options.AutoLoad then
+		local autoName = cleanName(type(options.AutoLoad) == "string" and options.AutoLoad or "default")
+		local saved = db.read(db.path(autoName))
+		if saved then applyCfg(saved) end
+	end
 end)
 
 -- ===================== API pública =====================
-local Window = {}
-new("TextLabel", { Text = "← switch tabs here", TextSize = 11, TextColor3 = C.mid, Size = UDim2.fromOffset(0, 30),
-	AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1000, Parent = tabRow })
+local Window = { Unloaded = false, ScreenGui = gui }
+winApi = Window
 
 local usedIds = {}
 local function uniqueName(card, name, flag)
@@ -2319,10 +2355,10 @@ local function wrapCard(card)
 	end
 	function Card_:AddSlider(o)
 		local min, max = o.Min or 0, o.Max or 100
-		return (build(card, o, function(n, d) Slider(card, n, d, o.Default or min, min, max, o.Increment or 1) end))
+		return (build(card, o, function(n, d) Slider(card, n, d, o.Default or min, min, max, o.Increment or 1, o.Suffix) end))
 	end
 	function Card_:AddDropdown(o)
-		local e, refresh = build(card, o, function(n, d) return Dropdown(card, n, d, o.Options, o.Multi, o.Default) end)
+		local e, refresh = build(card, o, function(n, d) return Dropdown(card, n, d, o.Options, o.Multi, o.Default, o.Searchable, o.Notify) end)
 		function e:SetOptions(items) refresh(items) end
 		return e
 	end
@@ -2354,9 +2390,38 @@ local function wrapCard(card)
 		f.Size, f.AutomaticSize = UDim2.new(1, 0, 0, 0), Enum.AutomaticSize.Y
 		local l = label(f, tostring(o.Text or ""), 12, o.Color or C.mid, nil, {
 			Size = UDim2.new(1, 0, 0, 16), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
-			TextTruncate = Enum.TextTruncate.None, TextXAlignment = Enum.TextXAlignment.Center,
+			TextTruncate = Enum.TextTruncate.None, TextXAlignment = o.Align or Enum.TextXAlignment.Center,
 		})
 		return { Set = function(_, text) l.Text = tostring(text) end }
+	end
+	function Card_:AddParagraph(o)
+		o = type(o) == "table" and o or { Content = o }
+		local f = row(card, nil, nil, 16)
+		f.Parent.AutomaticSize = Enum.AutomaticSize.Y
+		f.Size, f.AutomaticSize = UDim2.new(1, 0, 0, 0), Enum.AutomaticSize.Y
+		list(f, 2)
+		local titleLbl
+		if o.Title and o.Title ~= "" then
+			titleLbl = label(f, tostring(o.Title), 12, C.white, SEMI, {
+				Size = UDim2.new(1, 0, 0, 15), AutomaticSize = Enum.AutomaticSize.Y,
+				TextWrapped = true, TextTruncate = Enum.TextTruncate.None,
+			})
+		end
+		local contentLbl = label(f, tostring(o.Content or o.Text or ""), 11.5, C.mid, nil, {
+			Size = UDim2.new(1, 0, 0, 15), AutomaticSize = Enum.AutomaticSize.Y,
+			TextWrapped = true, TextTruncate = Enum.TextTruncate.None,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+		return {
+			Set = function(_, v)
+				if type(v) == "table" then
+					if titleLbl and v.Title ~= nil then titleLbl.Text = tostring(v.Title) end
+					if v.Content ~= nil then contentLbl.Text = tostring(v.Content) elseif v.Text ~= nil then contentLbl.Text = tostring(v.Text) end
+				else
+					contentLbl.Text = tostring(v)
+				end
+			end,
+		}
 	end
 	return Card_
 end
@@ -2398,8 +2463,8 @@ function Window:AddTab(o)
 	return Tab
 end
 function Window:Notify(o)
-	local kind = ({ success = "ok", ok = "ok", off = "off", error = "err", info = "info" })[o.Type or "info"] or "info"
-	notify(o.Title or "Atlas", o.Text or "", kind, true)
+	local kind = ({ success = "ok", ok = "ok", off = "off", error = "err", err = "err", warning = "warn", warn = "warn", info = "info" })[string.lower(tostring(o.Type or "info"))] or "info"
+	notify(o.Title or "Atlas", o.Text or o.Content or "", kind, true, o.Duration)
 end
 function Window:SetVisible(v) setHidden(not v) end
 function Window:Toggle() setHidden(not hidden) end
