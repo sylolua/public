@@ -403,10 +403,6 @@ local function computeScale()
 	return math.clamp(fit, 0.4, 1.3) * userScale
 end
 userScale = math.clamp(tonumber(options.Scale) or 1, 0.5, 1.6)
-if TOUCH and options.KeybindList == nil then
-	options = table.clone(options)
-	options.KeybindList = false -- no celular a lista começa escondida
-end
 local BASE = computeScale()
 local scales = setmetatable({}, { __mode = "k" })
 
@@ -2253,11 +2249,12 @@ task.defer(function() -- espera você terminar de montar os elementos
 	tween(stats, { Position = statsPos, Alpha = 1 }, 0.8, OUT, nil, 0.65)
 	tween(hud, { Position = hudPos, Alpha = 1 }, 0.8, OUT, nil, 0.75)
 	task.delay(1.3, function() if alive then steppers[edgeFade] = true end end)
-	-- o que começa desligado nas opções
-	for panel, info in { [stats] = { options.StatBar, statsPos }, [hud] = { options.KeybindList, hudPos }, [watermark] = { options.Watermark and true or false, markPos } } do
-		if info[1] == false then
+	-- o que começa desligado nas opções (Keybind List, Stat Bar e Watermark começam desligados por padrão)
+	for panel, info in { [stats] = { options.StatBar == true, statsPos }, [hud] = { options.KeybindList == true, hudPos }, [watermark] = { options.Watermark == true, markPos } } do
+		if not info[1] then
 			panelState[panel] = { shown = false, pos = info[2] }
 			jobs[panel] = nil
+			panel.Position = info[2]
 			setAlpha(panel, 0)
 			panel.Visible = false
 		end
@@ -2428,9 +2425,9 @@ function Window:AddSettingsTab(o)
 	flags[menuCard.prefix .. "Menu Key"].menu = true
 	refreshHud()
 	menu:AddToggle({ Name = "Notifications", Description = "Show alerts", Default = notifOn, Flag = "atlas_notifications", Callback = function(v) notifFlag = v end })
-	menu:AddToggle({ Name = "Keybind List", Description = "Show keybind panel", Default = options.KeybindList ~= false, Flag = "atlas_keybinds", Callback = function(v) Window:SetKeybindList(v) end })
-	menu:AddToggle({ Name = "Watermark", Description = "Show hub name", Default = options.Watermark and true or false, Flag = "atlas_watermark", Callback = function(v) Window:SetWatermark(v) end })
-	menu:AddToggle({ Name = "Stat Bar", Description = "Show fps, ping and time", Default = options.StatBar ~= false, Flag = "atlas_statbar", Callback = function(v) Window:SetStatBar(v) end })
+	menu:AddToggle({ Name = "Keybind List", Description = "Show keybind panel", Default = options.KeybindList == true, Flag = "atlas_keybinds", Callback = function(v) Window:SetKeybindList(v) end })
+	menu:AddToggle({ Name = "Watermark", Description = "Show hub name", Default = options.Watermark == true, Flag = "atlas_watermark", Callback = function(v) Window:SetWatermark(v) end })
+	menu:AddToggle({ Name = "Stat Bar", Description = "Show fps, ping and time", Default = options.StatBar == true, Flag = "atlas_statbar", Callback = function(v) Window:SetStatBar(v) end })
 	local configs = tab:AddCard({ Title = "Configs", Icon = "save", Side = "Right" })
 	local nameInput = configs:AddInput({ Name = "Name", Description = "Config name", Placeholder = "default", Default = "default", Flag = "atlas_config_name", Save = false })
 	configs:AddButton({ Name = "Save", Description = "Save settings", Text = "Save", Callback = function() saveCfg(nameInput:Get()) end })
