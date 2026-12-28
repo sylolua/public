@@ -1996,16 +1996,17 @@ local function setCloud(open)
 end
 -- ===================== dynamic island =====================
 local openBtn
-local island = new("TextButton", { Name = "Island", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = hex("000000"), Text = "", Parent = gui })
-corner(island, 18)
-stroke(island, hex("2c2c30"))
+local island = new("Frame", { Name = "Island", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.bg, Active = true, Parent = gui })
+corner(island, 10)
+stroke(island)
+shadow(island, 26, 0.45, 8)
 local islandScale = new("UIScale", { Scale = BASE, Parent = island })
 scales[islandScale] = true
 list(island, 8, true, { VerticalAlignment = Enum.VerticalAlignment.Center })
-pad(island, 14, 0, 18, 0)
+pad(island, 11, 0, 12, 0)
 local islandIcon = icon("logo", 16, C.white, island, { LayoutOrder = 1 })
 if options.Icon then islandIcon.Image = logo.Image end
-new("TextLabel", { Text = tostring(options.Title or "Atlas"), TextSize = 13, FontFace = font(SEMI), TextColor3 = C.white, BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Parent = island })
+new("TextLabel", { Text = tostring(options.Title or "Atlas"), TextSize = 12, FontFace = font(SEMI), Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Parent = island })
 
 local hideRun = 0
 local function setHidden(v)
@@ -2037,13 +2038,15 @@ local function setMinimized(v)
 	island.Visible = true
 	tween(islandScale, { Scale = BASE })
 end
-draggable(island, island, 9)
+draggable(island, island, 12)
 do
-	local press, from
-	on(island.InputBegan, function(i) if isPress(i) then press, from = i, i.Position end end)
-	on(island.Activated, function()
-		if press and (press.Position - from).Magnitude > 10 then return end
-		setMinimized(false)
+	local from
+	on(island.InputBegan, function(i) if isPress(i) then from = i.Position end end)
+	on(island.InputEnded, function(i)
+		if not from or not isPress(i) then return end
+		local moved = (i.Position - from).Magnitude
+		from = nil
+		if moved <= 10 then setMinimized(false) end
 	end)
 end
 
