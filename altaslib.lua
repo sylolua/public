@@ -1994,17 +1994,26 @@ local function setCloud(open)
 	if open then draw() end
 	fade(cloud, open, 8)
 end
-local function setMinimized(v)
-	minimized = v
-	closePopup()
-	if v then setCloud(false) end
-	body.host.Visible = true
-	tween(win, { Size = UDim2.fromOffset(WIDTH, v and TOP or HEIGHT) })
-	tween(topLine, { BackgroundTransparency = v and 1 or 0 })
-	fade(body, not v, 0)
-end
+-- ===================== dynamic island =====================
+local openBtn
+local island = new("TextButton", { Name = "Island", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = hex("000000"), Text = "", Parent = gui })
+corner(island, 18)
+stroke(island, hex("2c2c30"))
+local islandScale = new("UIScale", { Scale = BASE, Parent = island })
+scales[islandScale] = true
+list(island, 8, true, { VerticalAlignment = Enum.VerticalAlignment.Center })
+pad(island, 14, 0, 18, 0)
+local islandIcon = icon("logo", 16, C.white, island, { LayoutOrder = 1 })
+if options.Icon then islandIcon.Image = logo.Image end
+new("TextLabel", { Text = tostring(options.Title or "Atlas"), TextSize = 13, FontFace = font(SEMI), TextColor3 = C.white, BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Parent = island })
+
 local hideRun = 0
 local function setHidden(v)
+	if not v then
+		minimized = false
+		island.Visible = false
+		if openBtn then openBtn.Visible = true end
+	end
 	if hidden == v then return end
 	hidden = v
 	hideRun += 1
@@ -2018,13 +2027,24 @@ local function setHidden(v)
 	fade(winLayer, not v, 8, DUR, function() if me == hideRun and v then win.Visible = false end end)
 end
 
+local function setMinimized(v)
+	if not v then setHidden(false) return end
+	setCloud(false)
+	setHidden(true)
+	minimized = true
+	if openBtn then openBtn.Visible = false end
+	islandScale.Scale = BASE * 0.5
+	island.Visible = true
+	tween(islandScale, { Scale = BASE })
+end
+on(island.Activated, function() setMinimized(false) end)
+
 on(cloudBtn.Activated, function()
 	if minimized then setMinimized(false) end
 	setCloud(not cloudOpen)
 end)
 on(miniBtn.Activated, function()
-	setMinimized(not minimized)
-	notify("Menu", minimized and "Minimized" or "Restored", "info")
+	setMinimized(true)
 end)
 on(closeBtn.Activated, function()
 	setHidden(true)
@@ -2041,6 +2061,7 @@ if TOUCH then
 	local mark = icon("logo", 22, C.white, open, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	if options.Icon then mark.Image = logo.Image end
 	draggable(open, open, 14)
+	openBtn = open
 	local press, from
 	on(open.InputBegan, function(i) if isPress(i) then press, from = i, i.Position end end)
 	on(open.Activated, function()
@@ -2159,6 +2180,10 @@ on(UIS.InputBegan, function(i)
 		return
 	end
 	if UIS:GetFocusedTextBox() then return end
+	if key == "Minus" and menuKey ~= "Minus" then
+		setMinimized(not minimized)
+		return
+	end
 	if key == menuKey then
 		setHidden(not hidden)
 		notify("Menu", hidden and ("Hidden, press " .. menuKey .. " to open") or "Opened", "info")
